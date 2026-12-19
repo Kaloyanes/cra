@@ -73,9 +73,10 @@ public enum MobileSpaces {
     /// Arc Search lists them: favorites left out, folders shut unless listed in `openFolders`
     /// (the sidebar keeps no open state; Arc Search opens one on a tap). Blank-window spaces are
     /// left out. Each folder carries its icon as the Mac draws it, by the Mac's "More folder icons" (#1446).
-    /// `newTab`: a New Tab row after each Space's pinned rows, before Today.
+    /// `newTab`: a New Tab row after each Space's pinned rows, before Today. `folderCards`: the Mac's "Open folders on
+    /// cards", with which its groups draw their colors (`macFolderCards`).
     public static func spaces(in document: SidebarDocument, openFolders: Set<UUID> = [], moreFolderIcons: Bool = true,
-                              newTab: Bool = false) -> [SpaceView] {
+                              folderCards: Bool = false, newTab: Bool = false) -> [SpaceView] {
         let items = Dictionary(document.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let byID = Dictionary(document.spaces.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let ordered = document.spaceOrder.compactMap { byID[$0] } + document.spaces.filter { !document.spaceOrder.contains($0.id) }
@@ -91,7 +92,8 @@ public enum MobileSpaces {
                 case .folder:
                     let open = openFolders.contains(id)
                     let folder = Row(id: id, kind: .folder(open: open), title: item.title ?? "Folder", depth: depth,
-                                     folder: folderLook(item, moreFolderIcons: moreFolderIcons))
+                                     folder: folderLook(item, moreFolderIcons: moreFolderIcons,
+                                                        groupColor: GroupColor.drawn(id, cards: folderCards, item: { items[$0] })))
                     return [folder] + (open ? rows(under: id, depth: depth + 1) : [])
                 case .split, .container:
                     // A split's tabs are its children: listed one by one.

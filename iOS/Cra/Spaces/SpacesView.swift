@@ -43,7 +43,8 @@ final class SpacesModel: ObservableObject {
 
     var spaces: [MobileSpaces.SpaceView] {
         guard case .spaces(let document) = state else { return [] }
-        return MobileSpaces.spaces(in: document, openFolders: openFolders, moreFolderIcons: SyncedSidebar.moreFolderIcons, newTab: showsNewTab)
+        return MobileSpaces.spaces(in: document, openFolders: openFolders, moreFolderIcons: SyncedSidebar.moreFolderIcons,
+                                   folderCards: SyncedSidebar.folderCards, newTab: showsNewTab)
     }
 
     /// Before the sheet shows: what the last read found, so a reopened sheet has its Spaces at
@@ -248,23 +249,24 @@ struct SpacesView: View {
     }
 
     /// Open or Closed; `-CraFolderGlyphReadout YES` adds what the glyph draws for a UI test (#1446): "star inside",
-    /// "💡 alone" or nothing for the plain folder, and the White or Black colour.
+    /// "💡 alone" or nothing for the plain folder, a live folder's plugin ("cra.github inside"), the White or Black
+    /// colour, and the group's color on cards ("group blue").
     private func folderValue(open: Bool, look: MobileSpaces.FolderLook?) -> String {
         let state = open ? "Open" : "Closed"
         guard LaunchOptions.value("CraFolderGlyphReadout") == "YES", let look else { return state }
         var parts = [state]
         if let plugin = look.livePlugin, UIImage(named: "live-folder-\(plugin)") != nil {
             parts.append("\(plugin) inside")
-            if let style = look.style { parts.append(style.rawValue) }
-            return parts.joined(separator: ", ")
-        }
-        switch look.icon.pick {
-        case .arc(let symbol)?: parts.append("\(symbol.rawValue) \(look.icon.replacesFolder ? "alone" : "inside")")
-        case .system(let name)?: parts.append("\(name) \(look.icon.replacesFolder ? "alone" : "inside")")
-        case .emoji(let emoji)?: parts.append("\(emoji) \(look.icon.replacesFolder ? "alone" : "inside")")
-        case nil: break
+        } else {
+            switch look.icon.pick {
+            case .arc(let symbol)?: parts.append("\(symbol.rawValue) \(look.icon.replacesFolder ? "alone" : "inside")")
+            case .system(let name)?: parts.append("\(name) \(look.icon.replacesFolder ? "alone" : "inside")")
+            case .emoji(let emoji)?: parts.append("\(emoji) \(look.icon.replacesFolder ? "alone" : "inside")")
+            case nil: break
+            }
         }
         if let style = look.style { parts.append(style.rawValue) }
+        if let color = look.groupColor { parts.append("group \(color.rawValue)") }
         return parts.joined(separator: ", ")
     }
 
@@ -284,15 +286,28 @@ struct SpacesView: View {
     }
 
     private func label(_ row: MobileSpaces.Row, palette: Palette, icon: some View) -> some View {
-        HStack(spacing: Metrics.gap) {
+        // A group's color on the Mac's cards: its name in the color's tone over a box of it, as the Mac's closed group draws.
+        let color = row.folder?.groupColor
+        let tones = color?.tones(dark: palette.lightText)
+        let title = color.flatMap { MobileSpaces.groupTitle($0, dark: palette.lightText, sheet: palette.sheet) }
+        return HStack(spacing: Metrics.gap) {
             icon.frame(width: Metrics.icon, height: Metrics.icon)
-            Text(row.title).font(Font(MobileSpaces.RowLook.text)).lineLimit(1).foregroundStyle(palette.text)
+            Text(row.title).font(Font(MobileSpaces.RowLook.text)).lineLimit(1)
+                .foregroundStyle(title.map(Self.p3) ?? palette.text)
             Spacer(minLength: 0)
         }
         .frame(height: Metrics.row)
+        .background {
+            if let tones {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Self.p3(tones.box).opacity(tones.boxAlpha))
+                    .padding(.horizontal, -10).padding(.vertical, 7)
+            }
+        }
         .padding(.leading, CGFloat(row.depth) * Metrics.indent)
         .contentShape(Rectangle())
     }
+
+    private static func p3(_ c: RGB) -> Color { Color(.displayP3, red: c.r, green: c.g, blue: c.b) }
 
     /// The bar: the Spaces' icons 63 pt apart, the shown one bright, the rest faded into the bar.
     /// Icons wider than the sheet scroll sideways, keeping the shown one in view; a row that asked
@@ -387,6 +402,8 @@ struct SpacesView: View {
         var closeDisc: Color
         var closeGlyph: Color
         var lightText: Bool
+        /// The sheet's colour behind the rows, "#RRGGBB" (its top in dark mode), which a group's name is read against.
+        var sheet = "#FFFFFF"
         /// `-CraSheetColourReadout YES`: the sheet's colours as the title's value for a UI test (#1446): top, bottom
         /// and text in dark mode, the fill and text in light.
         var readout = ""
@@ -404,7 +421,7 @@ struct SpacesView: View {
                 folderFront: color(dark.folderFront), folderBack: color(dark.folderBack), folderEdge: color(dark.folderEdge),
                 placeholder: ink.opacity(dark.lightText ? 0.16 : 0.12),
                 closeDisc: color(dark.closeDisc), closeGlyph: color(dark.closeGlyph), lightText: dark.lightText,
-                readout: "\(dark.top) \(dark.bottom) \(dark.text)")
+                sheet: dark.top, readout: "\(dark.top) \(dark.bottom) \(dark.text)")
         }
         // Light: the Mac's sidebar as it shows on macOS Light, with its text and Arc's folder tones (#1446).
         let style = space.map { MobileSpaces.sheetStyle(theme: $0.theme) }
@@ -419,7 +436,7 @@ struct SpacesView: View {
             folderBack: style.map { color($0.folderBack) } ?? ink.opacity(0.25),
             folderEdge: style.map { color($0.folderEdge) } ?? ink.opacity(0.6),
             placeholder: ink.opacity(0.12), closeDisc: ink.opacity(0.12), closeGlyph: ink.opacity(0.5), lightText: light,
-            readout: style.map { "\($0.fill) \($0.text)" } ?? "")
+            sheet: style?.fill ?? "#F2F2F7", readout: style.map { "\($0.fill) \($0.text)" } ?? "")
     }
 }
 

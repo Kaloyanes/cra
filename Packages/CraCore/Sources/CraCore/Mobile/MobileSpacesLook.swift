@@ -68,6 +68,17 @@ extension MobileSpaces {
                               lightText: false, closeGlyph: top.mixed(with: .black, 0.5).hex)
     }
 
+    /// A group's name over its box on the sheet (`sheet`, "#RRGGBB"): the Mac's tone for it (`GroupColor.Tones.title`), or
+    /// nil for the sheet's own text where that tone wouldn't read (under 3:1). The tones are made for the Mac's sidebar,
+    /// and the phone's light sheet draws a dark theme lighter than that sidebar: a black theme's mid-grey sheet left a
+    /// purple group's name, made for near-black, purple on purple.
+    public static func groupTitle(_ color: GroupColor, dark: Bool, sheet: String) -> RGB? {
+        let tones = color.tones(dark: dark)
+        guard let title = tones.title, let c = HexColor.components(sheet) else { return nil }
+        let under = RGB(c.r, c.g, c.b).mixed(with: tones.box, tones.boxAlpha)
+        return contrast(title, under) >= 3 ? title : nil
+    }
+
     /// WCAG 2's contrast ratio, 1 to 21.
     static func contrast(_ a: RGB, _ b: RGB) -> Double {
         func luminance(_ c: RGB) -> Double {
@@ -86,19 +97,24 @@ extension MobileSpaces {
         /// A live folder's plugin id (`cra.github`): the Mac prints the plugin's icon on the front in place of any
         /// Change Icon… pick, and the phone carries the bundled plugins' icons under the same ids.
         public var livePlugin: String?
+        /// The group's color as the Mac draws it on Open folders on cards (`GroupColor.drawn`): a box behind the row
+        /// and the name in its tone. nil for none or neutral, and always with cards off.
+        public var groupColor: GroupColor?
 
-        public init(icon: FolderIconLook, style: FolderIconStyle?, livePlugin: String? = nil) {
+        public init(icon: FolderIconLook, style: FolderIconStyle?, livePlugin: String? = nil, groupColor: GroupColor? = nil) {
             self.icon = icon
             self.style = style
             self.livePlugin = livePlugin
+            self.groupColor = groupColor
         }
     }
 
     /// `moreFolderIcons`: the Mac's Settings ▸ Tabs ▸ "More folder icons", read from its synced settings.json
     /// (`macMoreFolderIcons`). Off, the Mac draws an emoji pick as the plain folder and every icon inside it.
-    public static func folderLook(_ folder: SidebarItem, moreFolderIcons: Bool) -> FolderLook {
+    /// `groupColor`: `GroupColor.drawn` for the folder, which needs the whole sidebar.
+    public static func folderLook(_ folder: SidebarItem, moreFolderIcons: Bool, groupColor: GroupColor = .neutral) -> FolderLook {
         FolderLook(icon: FolderIconLook.drawn(folder, enabled: moreFolderIcons), style: folder.folderIcon,
-                   livePlugin: folder.liveFolder.flatMap(livePlugin))
+                   livePlugin: folder.liveFolder.flatMap(livePlugin), groupColor: groupColor == .neutral ? nil : groupColor)
     }
 
     /// The plugin that draws a live folder, as the Mac's `LiveFolderPluginStore.entry(for:)` finds it: its own id, or
@@ -119,6 +135,14 @@ extension MobileSpaces {
         struct Switch: Decodable { var moreFolderIcons: Bool? }
         guard let data, let read = try? JSONDecoder().decode(Switch.self, from: data) else { return true }
         return read.moreFolderIcons ?? false
+    }
+
+    /// "Open folders on cards" in the Mac's synced settings.json, which draws its groups' colors. A group gets a color
+    /// only on cards, so while that file isn't on the phone the sidebar's colors are shown: nil reads as on.
+    public static func macFolderCards(settings data: Data?) -> Bool {
+        struct Switch: Decodable { var folderCards: Bool? }
+        guard let data, let read = try? JSONDecoder().decode(Switch.self, from: data) else { return true }
+        return read.folderCards ?? false
     }
 }
 

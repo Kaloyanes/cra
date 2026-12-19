@@ -3117,6 +3117,46 @@ struct MobileSpacesSheetTests {
         #expect(plugins["Plain"] == .some(nil))
     }
 
+    /// With Open folders on cards, a group's color reaches the phone as the Mac draws it: its own, or the nearest
+    /// group's around it. With cards off the Mac draws none, and neither does the phone.
+    @Test func folderRowsCarryTheirGroupColorOnCards() throws {
+        var document = SidebarDocument.fresh()
+        let space = document.spaces[0]
+        var youtube = SidebarItem.folder("Youtube", parent: space.pinnedContainerID)
+        youtube.folderSystemSymbol = "play.fill"
+        youtube.groupColor = .red
+        let inner = SidebarItem.folder("Inner", parent: youtube.id)
+        youtube.children = [inner.id]
+        let plain = SidebarItem.folder("Plain", parent: space.pinnedContainerID)
+        document.items += [youtube, inner, plain]
+        if let i = document.items.firstIndex(where: { $0.id == space.pinnedContainerID }) {
+            document.items[i].children = [youtube.id, plain.id]
+        }
+        func colors(cards: Bool) throws -> [String: GroupColor?] {
+            let rows = try #require(MobileSpaces.spaces(in: document, openFolders: [youtube.id], folderCards: cards).first).rows
+            return Dictionary(uniqueKeysWithValues: rows.compactMap { row in row.folder.map { (row.title, $0.groupColor) } })
+        }
+        let on = try colors(cards: true)
+        #expect(on["Youtube"] == .some(.red))
+        #expect(on["Inner"] == .some(.red), "a group with no color takes the one around it")
+        #expect(on["Plain"] == .some(nil))
+        let off = try colors(cards: false)
+        #expect(off["Youtube"] == .some(nil))
+        // The switch, from the Mac's synced settings.json.
+        #expect(MobileSpaces.macFolderCards(settings: Data(#"{"folderCards":true}"#.utf8)))
+        #expect(!MobileSpaces.macFolderCards(settings: Data("{}".utf8)), "the Mac's default is off")
+        #expect(MobileSpaces.macFolderCards(settings: nil))
+    }
+
+    /// A group's name takes the Mac's tone where it reads on the sheet, and the sheet's own text where it doesn't: a
+    /// black theme's mid-grey light sheet drew Entertainment's purple name purple on purple.
+    @Test func groupNamesKeepTheirToneOnlyWhereItReads() {
+        #expect(MobileSpaces.groupTitle(.purple, dark: true, sheet: "#959595") == nil)
+        #expect(MobileSpaces.groupTitle(.purple, dark: true, sheet: "#1C1C1E") == GroupColor.purple.tones(dark: true).title)
+        #expect(MobileSpaces.groupTitle(.red, dark: false, sheet: "#F5F5F5") == GroupColor.red.tones(dark: false).title)
+        #expect(MobileSpaces.groupTitle(.neutral, dark: false, sheet: "#F5F5F5") == nil, "neutral keeps the row's text")
+    }
+
     /// A Space whose icon is a picture brings it to the phone's Space bar, which showed "•" for it.
     @Test func spacePictureIconReachesThePhone() throws {
         var document = SidebarDocument.fresh()

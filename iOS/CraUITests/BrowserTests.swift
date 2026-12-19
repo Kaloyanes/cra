@@ -2233,7 +2233,8 @@ final class SpacesTests: BrowserTestCase {
     }
 
     /// A Space whose icon is a picture shows it in the bar, tinted as the Mac tints it, and a GitHub live folder wears
-    /// GitHub's mark as on the Mac. The bar showed "•" for the picture and the folder was plain.
+    /// GitHub's mark and its blue group color as on the Mac's cards. The bar showed "•" for the picture, and the folder
+    /// was plain and uncolored.
     func testPictureSpaceIconsAndLiveFolderIconsShowInTheSpaces() {
         for appearance in ["light", "dark"] {
             launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraSyncDir", "demo", "-CraDemoFolderIcons", "YES",
@@ -2246,7 +2247,7 @@ final class SpacesTests: BrowserTestCase {
             if noThanks.waitForExistence(timeout: 5) { noThanks.tap() }
             let pulls = app.buttons["space-folder-Pull Requests"]
             XCTAssertTrue(pulls.waitForExistence(timeout: 5))
-            XCTAssertEqual(pulls.value as? String, "Closed, cra.github inside")
+            XCTAssertEqual(pulls.value as? String, "Closed, cra.github inside, group blue")
             XCTAssertEqual(app.buttons["space-icon-Play"].value as? String, "picture, tinted")
             keep("spaces-live-folder-picture-icon-\(appearance)")
             app.terminate()

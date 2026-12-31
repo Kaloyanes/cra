@@ -25,7 +25,7 @@ cra://debug?rowCloses=released
 expect-log row closes released: \S+n=kept minus "Close and Keep Pinned \(⌘W\)"$
 
 # Without ⌘: closed, so no longer the open tab with its minus, and still in its folder.
-cra://debug?rowClosePress=n=kept
+cra://debug?rowCloses=pressed&press=n=kept
 wait 1
 cra://debug?rowCloses=plain
 expect-log row closes plain:
